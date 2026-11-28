@@ -16,12 +16,16 @@ export function TitleBar({
   small = false,
   heading: Heading = 'h2',
   controls = ['min', 'max', 'close'],
+  titleRef,
   children,
 }) {
   return (
     <div className={`bar bar--${variant}${small ? ' bar--sm' : ''}`}>
       {icon && <span className="bar__icon">{icon}</span>}
-      <Heading id={titleId} className="bar__title">{title}</Heading>
+      {/* A titleRef makes the title focusable from script, to park focus there. */}
+      <Heading id={titleId} className="bar__title" ref={titleRef} tabIndex={titleRef ? -1 : undefined}>
+        {title}
+      </Heading>
       {children}
       {controls.length > 0 && (
         <div className="bar__ctls" aria-hidden="true">
@@ -36,6 +40,7 @@ export function TitleBar({
 }
 
 // A titled window. `extra` renders inside the title bar, after the title (e.g. a count tag).
+// `titleRef` gives access to the title element so focus can be moved to it.
 export default function Window({
   title,
   titleId,
@@ -43,6 +48,7 @@ export default function Window({
   idle = false,
   heading,
   controls,
+  titleRef,
   extra,
   className = '',
   bodyClassName = '',
@@ -58,6 +64,7 @@ export default function Window({
         variant={idle ? 'idle' : 'active'}
         heading={heading}
         controls={controls}
+        titleRef={titleRef}
       >
         {extra}
       </TitleBar>

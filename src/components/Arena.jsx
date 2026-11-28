@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useFight } from '../hooks/useFight.js'
 import FightLoading from './FightLoading.jsx'
 import WinnerCard from './WinnerCard.jsx'
@@ -14,13 +14,16 @@ function visibleError(raw, error, touched) {
   return null
 }
 
-function FighterField({ id, label, placeholder, value, onChange, onBlur, error, invalid, disabled }) {
+// While a fight runs the inputs are read-only rather than disabled, so a
+// keyboard user who pressed Enter in one keeps their place.
+function FighterField({ id, inputRef, label, placeholder, value, onChange, onBlur, error, invalid, locked }) {
   const errorId = `${id}-error`
   return (
     <div className="field">
       <label htmlFor={id} className="field__label">{label}</label>
       <input
         id={id}
+        ref={inputRef}
         className="input"
         type="text"
         placeholder={placeholder}
@@ -28,7 +31,7 @@ function FighterField({ id, label, placeholder, value, onChange, onBlur, error, 
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onBlur={onBlur}
-        disabled={disabled}
+        readOnly={locked}
         aria-invalid={invalid}
         aria-describedby={error ? errorId : undefined}
       />
@@ -40,8 +43,7 @@ function FighterField({ id, label, placeholder, value, onChange, onBlur, error, 
 }
 
 // Verdict failure. Try again re-runs the same matchup (even if the inputs were
-// edited since), and gets focus so keyboard users land on it: the Fight button
-// was disabled during loading, so focus would otherwise be lost.
+// edited since), and gets focus so keyboard users land straight on it.
 function FightError({ error, names, onRetry }) {
   return (
     <div className="pop fight-error" role="alert">
@@ -66,7 +68,8 @@ export default function Arena() {
   const [fighterA, setFighterA] = useState('')
   const [fighterB, setFighterB] = useState('')
   const [touched, setTouched] = useState({ a: false, b: false })
-  const { status, names, progress, result, error, fight, retry, isLoading } = useFight()
+  const { status, names, progress, result, error, fight, retry, reset, isLoading } = useFight()
+  const fighterARef = useRef(null)
 
   const validation = validateFighters(fighterA, fighterB)
   const errorA = visibleError(fighterA, validation.a, touched.a)
@@ -85,6 +88,16 @@ export default function Arena() {
     fight(fighterA, fighterB)
   }
 
+  // Start over as if the page had just loaded: no result, empty inputs, no
+  // errors showing, and focus back in the first input.
+  function handleNewFight() {
+    reset()
+    setFighterA('')
+    setFighterB('')
+    setTouched({ a: false, b: false })
+    fighterARef.current?.focus()
+  }
+
   return (
     <Window
       className="arena"
@@ -95,6 +108,7 @@ export default function Arena() {
       <form className="fight-form" onSubmit={handleSubmit} noValidate>
         <FighterField
           id="fighter-a"
+          inputRef={fighterARef}
           label="Fighter 1"
           placeholder="e.g. Goku"
           value={fighterA}
@@ -102,7 +116,7 @@ export default function Arena() {
           onBlur={() => setTouched((t) => ({ ...t, a: true }))}
           error={errorA}
           invalid={Boolean(errorA) || validation.same}
-          disabled={isLoading}
+          locked={isLoading}
         />
 
         <span className="vs-badge" aria-hidden="true"><span>VS</span></span>
@@ -116,17 +130,28 @@ export default function Arena() {
           onBlur={() => setTouched((t) => ({ ...t, b: true }))}
           error={errorB}
           invalid={Boolean(errorB)}
-          disabled={isLoading}
+          locked={isLoading}
         />
 
-        <button
-          type="submit"
-          className="btn btn--primary fight-form__submit"
-          disabled={!validation.valid || isLoading}
-          aria-busy={isLoading}
-        >
-          {isLoading ? 'Fighting…' : 'Fight!'}
-        </button>
+        <div className="fight-form__actions">
+          <button
+            type="submit"
+            className="btn btn--primary fight-form__submit"
+            // aria-disabled (not disabled) while fighting keeps focus on the button;
+            // handleSubmit ignores presses until the fight ends.
+            disabled={!validation.valid}
+            aria-disabled={isLoading || undefined}
+            aria-busy={isLoading}
+          >
+            {isLoading ? 'Fighting…' : 'Fight!'}
+          </button>
+          {/* Once a verdict is in: clear the result and inputs and start over. */}
+          {status === 'result' && (
+            <button type="button" className="btn fight-form__new" onClick={handleNewFight}>
+              New fight
+            </button>
+          )}
+        </div>
       </form>
 
       {status !== 'idle' && (

@@ -150,6 +150,13 @@ export function saveCharacter({ name, image = null }) {
   return character
 }
 
+// Deletes every fighter. Returns how many were deleted.
+export function deleteAllCharacters() {
+  const count = readAll().length
+  if (count > 0) writeAll([])
+  return count
+}
+
 // Deletes a fighter by id. Returns true if something was deleted.
 export function deleteCharacter(id) {
   const characters = readAll()

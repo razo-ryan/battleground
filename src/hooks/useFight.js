@@ -9,6 +9,7 @@ import { runFight } from '../lib/fight.js'
 //   result:   { fighters, winner, reasoning } when status is 'result'
 //   error:    the Error when status is 'error'
 //   retry():  runs the last fight again (used by the Try again button)
+//   reset():  clears everything back to idle (used by the New fight button)
 const INITIAL_PROGRESS = { verdict: false, a: false, b: false }
 
 // Anything that isn't a VerdictError is unexpected (a bug or a network blip), so
@@ -51,5 +52,12 @@ export function useFight() {
     if (state.names) fight(state.names[0], state.names[1])
   }, [fight, state.names])
 
-  return { ...state, fight, retry, isLoading: state.status === 'loading' }
+  // Back to the start: clears the result (used by the New fight button).
+  // Ignored while a fight is running, so a late result can't reappear.
+  const reset = useCallback(() => {
+    if (running.current) return
+    setState({ status: 'idle', names: null, progress: INITIAL_PROGRESS, result: null, error: null })
+  }, [])
+
+  return { ...state, fight, retry, reset, isLoading: state.status === 'loading' }
 }

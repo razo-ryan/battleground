@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import FighterCard from './FighterCard.jsx'
 import Window from './Window.jsx'
 import { CheckIcon, VerdictIcon } from './icons.jsx'
@@ -6,7 +6,7 @@ import { useBattleDex } from '../hooks/useBattleDex.js'
 import { saveFighter } from '../lib/fighters.js'
 import { nameKey } from '../lib/validation.js'
 
-// Stage 10: the finished result screen. Both fighters' cards, the winner
+// The finished result screen. Both fighters' cards, the winner
 // highlighted, and the judge's reasoning.
 //
 // Reveal (CSS only, see "Winner card" in index.css):
@@ -17,29 +17,34 @@ import { nameKey } from '../lib/validation.js'
 // so the reveal never starts early. Under reduced motion it shows the final
 // state straight away.
 //
-// Stage 11: each fighter has its own Save to BattleDex button. Nothing is saved
+// Each fighter has its own Save to BattleDex button. Nothing is saved
 // unless the user presses it.
 
-const IMAGE_SOURCE_TEXT = {
-  saved: 'art reused from BattleDex',
-  generated: 'new art generated',
-  refused: 'art refused (placeholder)',
-}
-
 // "Saved" comes from the live BattleDex, so deleting the fighter from the grid
-// brings the button back. While saving, the button is disabled; on failure the
-// message shows and the button can be pressed again.
+// brings the button back. While saving, presses are ignored; on failure the
+// message shows and the button can be pressed again. If the button had focus,
+// focus moves to "Saved" when it replaces the button, so it isn't lost.
 function SaveButton({ fighter, isSaved }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  const buttonRef = useRef(null)
+  const savedRef = useRef(null)
+  const moveFocus = useRef(false)
+
+  useEffect(() => {
+    if (isSaved && moveFocus.current) savedRef.current?.focus()
+    moveFocus.current = false
+  }, [isSaved])
 
   async function handleSave() {
     if (saving) return
     setSaving(true)
     setError(null)
     try {
+      moveFocus.current = document.activeElement === buttonRef.current
       await saveFighter(fighter)
     } catch (err) {
+      moveFocus.current = false
       console.error(`Could not save "${fighter.name}"`, err)
       setError(err.name === 'BattleDexFullError' ? err.message : 'Could not save this fighter. Try again.')
     } finally {
@@ -52,16 +57,17 @@ function SaveButton({ fighter, isSaved }) {
   return (
     <div className="save-fighter" aria-live="polite">
       {state === 'saved' ? (
-        <span className="save-fighter__saved">
+        <span className="save-fighter__saved" ref={savedRef} tabIndex={-1}>
           <CheckIcon />
           Saved<span className="visually-hidden"> {fighter.name} to BattleDex</span>
         </span>
       ) : (
         <button
+          ref={buttonRef}
           type="button"
           className="btn btn--ghost btn--sm save-fighter__btn"
           onClick={handleSave}
-          disabled={state === 'saving'}
+          aria-disabled={state === 'saving' || undefined}
           aria-busy={state === 'saving'}
           aria-label={`Save ${fighter.name} to BattleDex`}
         >
@@ -115,12 +121,6 @@ export default function WinnerCard({ result }) {
           <span className="verdict__label">Winner</span> {result.winner}
         </p>
         <p className="verdict__reasoning">{result.reasoning}</p>
-        {/* Dev aid from Stage 7; removed in the Stage 14 tidy-up. */}
-        <ul className="fight-debug">
-          {result.fighters.map((f) => (
-            <li key={f.name}>{f.name}: {IMAGE_SOURCE_TEXT[f.imageSource]}</li>
-          ))}
-        </ul>
       </Window>
     </div>
   )

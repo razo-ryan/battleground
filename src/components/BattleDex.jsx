@@ -1,14 +1,18 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import FighterCard from './FighterCard.jsx'
 import Window from './Window.jsx'
-import { DexIcon } from './icons.jsx'
+import { CloseIcon, DexIcon } from './icons.jsx'
 import { useBattleDex } from '../hooks/useBattleDex.js'
 import { regenerateFighter } from '../lib/fighters.js'
-import { deleteCharacter } from '../lib/storage.js'
+import { deleteAllCharacters, deleteCharacter } from '../lib/storage.js'
+import ConfirmDialog from './ConfirmDialog.jsx'
 
-// Stage 12: the saved fighters. Each one can have its art regenerated or be
-// deleted (after an inline confirmation). The grid updates live as fighters
-// are saved from the winner card.
+// The saved fighters. Each one can have its art regenerated or be deleted
+// (after an inline confirmation). The grid updates live as fighters are saved
+// from the winner card.
+//
+// Keyboard focus is never dropped: cancelling a delete returns focus to the
+// Delete button, and deleting moves it to the BattleDex title and announces it.
 
 const REGENERATE_MESSAGES = {
   ok: null,
@@ -16,12 +20,21 @@ const REGENERATE_MESSAGES = {
   deleted: null,
 }
 
-function DexItem({ character }) {
+function DexItem({ character, onDeleted }) {
   // idle | confirming | regenerating
   const [mode, setMode] = useState('idle')
   const [message, setMessage] = useState(null)
 
+  const deleteRef = useRef(null)
+  const refocusDelete = useRef(false)
+
+  useEffect(() => {
+    if (mode === 'idle' && refocusDelete.current) deleteRef.current?.focus()
+    refocusDelete.current = false
+  }, [mode])
+
   async function handleRegenerate() {
+    if (mode === 'regenerating') return
     setMode('regenerating')
     setMessage(null)
     try {
@@ -37,7 +50,8 @@ function DexItem({ character }) {
 
   function handleDelete() {
     deleteCharacter(character.id)
-    // The item unmounts once the BattleDex updates, so there's nothing else to do.
+    // The item unmounts once the BattleDex updates; the parent moves focus.
+    onDeleted(character.name)
   }
 
   const busy = mode === 'regenerating'
@@ -59,7 +73,15 @@ function DexItem({ character }) {
           <button type="button" className="btn btn--danger btn--sm is-armed" onClick={handleDelete}>
             Delete
           </button>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setMode('idle')} autoFocus>
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            onClick={() => {
+              refocusDelete.current = true
+              setMode('idle')
+            }}
+            autoFocus
+          >
             Cancel
           </button>
         </div>
@@ -69,12 +91,13 @@ function DexItem({ character }) {
             type="button"
             className="btn btn--ghost btn--sm"
             onClick={handleRegenerate}
-            disabled={busy}
+            aria-disabled={busy || undefined}
             aria-label={`Regenerate art for ${character.name}`}
           >
             {busy ? 'Regenerating…' : 'Regenerate'}
           </button>
           <button
+            ref={deleteRef}
             type="button"
             className="btn btn--danger btn--sm"
             onClick={() => setMode('confirming')}
@@ -91,9 +114,41 @@ function DexItem({ character }) {
   )
 }
 
-export default function BattleDex() {
+function BattleDexPanel({ onClose }) {
   const characters = useBattleDex()
   const count = characters.length
+  const titleRef = useRef(null)
+  const deleteAllRef = useRef(null)
+  const [announcement, setAnnouncement] = useState('')
+  const [confirmingAll, setConfirmingAll] = useState(false)
+
+  function handleDeleted(name) {
+    setAnnouncement(`Deleted ${name} from the BattleDex.`)
+    titleRef.current?.focus()
+  }
+
+  // Focus can't leave a modal dialog while it's open, so it's moved once the
+  // dialog has closed (this effect runs after ConfirmDialog closes it).
+  const focusAfterClose = useRef(null)
+  useEffect(() => {
+    if (!confirmingAll && focusAfterClose.current) {
+      focusAfterClose.current.current?.focus()
+      focusAfterClose.current = null
+    }
+  }, [confirmingAll])
+
+  function handleDeleteAll() {
+    const deleted = deleteAllCharacters()
+    setAnnouncement(`Deleted all ${deleted} ${deleted === 1 ? 'fighter' : 'fighters'} from the BattleDex.`)
+    // The Delete all button goes away with the fighters, so focus goes to the title.
+    focusAfterClose.current = titleRef
+    setConfirmingAll(false)
+  }
+
+  function cancelDeleteAll() {
+    focusAfterClose.current = deleteAllRef
+    setConfirmingAll(false)
+  }
 
   return (
     <Window
@@ -101,8 +156,17 @@ export default function BattleDex() {
       className="battledex"
       title="BattleDex"
       titleId="battledex-title"
+      titleRef={titleRef}
       icon={<DexIcon />}
-      extra={<span className="pill">{count} {count === 1 ? 'fighter' : 'fighters'}</span>}
+      controls={[]}
+      extra={
+        <>
+          <span className="pill">{count} {count === 1 ? 'fighter' : 'fighters'}</span>
+          <button type="button" className="bar__close" onClick={onClose} aria-label="Close BattleDex">
+            <CloseIcon />
+          </button>
+        </>
+      }
     >
       {count === 0 ? (
         <div className="empty-state">
@@ -111,12 +175,71 @@ export default function BattleDex() {
           <p>Run a fight, then press <strong>Save to BattleDex</strong> under a fighter to keep them here.</p>
         </div>
       ) : (
-        <ul className="dex-grid">
-          {characters.map((c) => (
-            <DexItem key={c.id} character={c} />
-          ))}
-        </ul>
+        <>
+          <div className="dex-toolbar">
+            <button
+              ref={deleteAllRef}
+              type="button"
+              className="btn btn--danger btn--sm"
+              onClick={() => setConfirmingAll(true)}
+              aria-haspopup="dialog"
+            >
+              Delete all
+            </button>
+          </div>
+          <ul className="dex-grid">
+            {characters.map((c) => (
+              <DexItem key={c.id} character={c} onDeleted={handleDeleted} />
+            ))}
+          </ul>
+        </>
       )}
+      <p className="visually-hidden" role="status">{announcement}</p>
+      <ConfirmDialog
+        open={confirmingAll && count > 0}
+        title="Delete all"
+        heading={`Delete all ${count} ${count === 1 ? 'fighter' : 'fighters'}?`}
+        message="Every saved fighter and their card art will be removed from the BattleDex. This can't be undone."
+        confirmLabel="Delete all"
+        onConfirm={handleDeleteAll}
+        onCancel={cancelDeleteAll}
+      />
     </Window>
+  )
+}
+
+// The BattleDex lives in a modal opened from the header. Built on the native
+// <dialog>: the browser traps focus inside, Escape closes it, and focus goes
+// back to the header button when it closes. Clicking the backdrop closes it too.
+// The panel only mounts while open, so it starts fresh each time.
+export default function BattleDex({ open, onClose }) {
+  const dialogRef = useRef(null)
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    if (open && !dialog.open) dialog.showModal()
+    else if (!open && dialog.open) dialog.close()
+  }, [open])
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="dex-dialog"
+      aria-labelledby="battledex-title"
+      onCancel={(e) => {
+        // React passes the nested Delete all dialog's cancel up the tree too;
+        // only handle Escape when it's aimed at this dialog.
+        if (e.target !== e.currentTarget) return
+        e.preventDefault()
+        onClose()
+      }}
+      onClick={(e) => {
+        // A click on the dialog element itself (not its content) is the backdrop.
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      {open && <BattleDexPanel onClose={onClose} />}
+    </dialog>
   )
 }

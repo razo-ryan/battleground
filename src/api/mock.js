@@ -12,32 +12,36 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)]
    Verdict
    -------------------------------------------------------------------------- */
 
+// The reasoning is 3–4 fun, punchy sentences, within the 2–4 the Judge System
+// Prompt asks for. The mock tells it as a tiny fight story: an opening, a
+// turning point, and a finish that names the winner.
 // {W} = winner, {L} = loser. Every template is exactly one sentence, so
-// one opener + 0–2 middles + one closer = 2–4 sentences. No possessives on
-// names, since "10 cows's" reads badly.
-const OPENERS = [
-  'Ladies and gentlemen, {W} takes this one, and it was never really close!',
-  'What a clash, and {W} walks away with the win!',
-  '{W} enters the ring looking calm and leaves it looking victorious.',
-  'The crowd gasped, but the judges saw it coming: {W} wins.',
-  'Ding ding ding, this bout belongs to {W}!',
+// one opening + 1–2 turns + one finish = 3–4 sentences. Present tense, and no
+// possessives on names, since "10 cows's" reads badly.
+// The mock can't know the fighters' real traits, so its beats stay generic;
+// the real judge builds each beat from what the fighters actually are.
+const OPENINGS = [
+  'The bell rings and {L} charges straight across the arena, throwing everything into the first strike.',
+  'Under the flickering arena lights, {W} and {L} circle each other, each waiting for the other to blink.',
+  '{L} opens with a flurry that brings the crowd to its feet, and for a moment it looks like an upset.',
+  'Round one starts slow, with {W} and {L} trading cautious hits and sizing each other up.',
+  'The crowd barely has time to sit down before {W} and {L} collide in the middle of the ring.',
 ]
 
-const MIDDLES = [
-  '{L} brought plenty of heart, but heart alone does not cover a gap that big in raw power.',
-  '{W} is simply too quick, so {L} spends most of the fight swinging at empty air.',
-  '{L} had a strong opening, then ran straight into a wall of pure stamina.',
-  'Every trick {L} tried, {W} had already seen coming and had an answer for.',
-  '{W} soaks up the best shots from {L} like they are a light breeze.',
-  '{L} looked dangerous on paper, but {W} simply has more ways to win.',
+const TURNS = [
+  'Then {L} overreaches, and {W} spots the opening a split second before anyone else does.',
+  '{W} takes the hardest hit {L} can throw, shrugs it off, and steps forward.',
+  'Halfway through, {L} starts to tire, while {W} looks like the fight has barely begun.',
+  'Every trick {L} tries, {W} has already seen coming and has an answer ready.',
+  'The fight turns the moment {W} stops defending and starts setting the pace.',
 ]
 
-const CLOSERS = [
-  'Better luck next time, {L}, and maybe bring a bigger plan.',
-  'A well-earned victory for {W}, and a story {L} will not be telling at parties.',
-  '{W} takes the belt, and {L} takes a long nap.',
-  'Sometimes the bigger toolbox wins, and today that toolbox belongs to {W}.',
-  'Final score: {W}, everything; {L}, a valiant effort.',
+const FINISHES = [
+  'One clean, decisive move later, {L} is on the mat and {W} is the last one standing.',
+  'By the final bell there is no doubt left: {W} wins, and {L} limps off to plan a rematch.',
+  '{W} ends it with a move the crowd will be replaying for weeks and takes the belt home.',
+  'When the dust clears, {W} stands alone in the ring and {L} is left wondering what just happened.',
+  '{L} makes one last desperate push, but {W} sidesteps it and ends the bout for good.',
 ]
 
 function fill(template, winner, loser) {
@@ -45,8 +49,9 @@ function fill(template, winner, loser) {
 }
 
 function mockReasoning(winner, loser) {
-  const middles = [...MIDDLES].sort(() => Math.random() - 0.5).slice(0, Math.floor(Math.random() * 3))
-  return [pick(OPENERS), ...middles, pick(CLOSERS)].map((t) => fill(t, winner, loser)).join(' ')
+  // Always at least one turning point: it's the heart of the story.
+  const turns = [...TURNS].sort(() => Math.random() - 0.5).slice(0, 1 + Math.floor(Math.random() * 2))
+  return [pick(OPENINGS), ...turns, pick(FINISHES)].map((t) => fill(t, winner, loser)).join(' ')
 }
 
 // Returns { winner, reasoning }. `winner` is exactly fighterA or fighterB.

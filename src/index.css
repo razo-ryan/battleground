@@ -12,7 +12,8 @@
   --panel: #24164a;            /* window body */
   --panel-2: #3a2a6e;          /* idle title bar, default button */
   --panel-3: #4a378a;          /* button hover */
-  --violet: #6a55b8;           /* input borders, bevel highlights */
+  --violet: #6a55b8;           /* bevel highlights, dashed rules */
+  --violet-line: #7864c4;      /* input and checkbox borders (3:1 on the panel) */
   --violet-dark: #1d1140;      /* bevel shadows */
   --text: #fdf6e3;             /* cream */
   --text-muted: #c4b5f0;
@@ -146,19 +147,30 @@ ul { list-style: none; margin: 0; padding: 0; }
   z-index: 0;
   pointer-events: none;
   opacity: 0.45;
+  overflow: hidden;
   transform: perspective(420px) rotateX(62deg);
   transform-origin: 50% 100%;
   background-color: var(--night);
+}
+
+/* The grid itself, one tile taller than the floor so it can scroll toward the
+   viewer in a seamless loop (see "Ambient motion") */
+.app-floor::after {
+  content: '';
+  position: absolute;
+  inset: -64px 0 0;
   background-image:
     linear-gradient(var(--pink) 2px, transparent 2px),
     linear-gradient(90deg, var(--pink) 2px, transparent 2px);
   background-size: 64px 64px;
 }
 
+/* Fades the far edge of the floor into the night */
 .app-floor::before {
   content: '';
   position: absolute;
   inset: 0;
+  z-index: 1;
   background: linear-gradient(var(--night), rgb(20 11 46 / 0) 60%);
 }
 
@@ -212,20 +224,34 @@ ul { list-style: none; margin: 0; padding: 0; }
   color: var(--cyan);
 }
 
+/* BattleDex button in the header; pushed to the right edge */
+.dex-open {
+  margin-left: auto;
+  min-height: 44px;
+  padding: 8px 10px 8px 12px;
+  font-size: 10px;
+  box-shadow: 4px 4px 0 var(--cyan), var(--bevel);
+}
+
+.dex-open__icon { flex: none; width: 16px; height: 16px; color: var(--cyan); }
+
+/* The Arena is the only window on the page: narrower, centred, with room above it */
 .app-main {
   flex: 1;
   width: 100%;
-  max-width: 1200px;
+  max-width: 980px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 40px;
-  padding: 36px var(--space-5) 56px;
+  padding: clamp(36px, 9vh, 104px) var(--space-5) 64px;
 }
 
 .app-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
   min-height: 64px;
   padding: var(--space-2) var(--space-4);
@@ -391,9 +417,81 @@ ul { list-style: none; margin: 0; padding: 0; }
 
 .pop__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-3);
   margin-top: 18px;
 }
+
+/* Modal confirmation (native <dialog>, shown in the top layer) */
+.confirm-dialog {
+  width: min(420px, calc(100vw - 2 * var(--space-4)));
+  max-width: none;
+  margin: auto; /* centred in the viewport (.pop sets margin: 0 auto) */
+  padding: 0;
+  color: var(--text);
+}
+
+.confirm-dialog::backdrop {
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 2px, rgb(0 0 0 / 0.22) 2px 3px),
+    rgb(10 6 24 / 0.78);
+}
+
+.confirm-dialog[open] { animation: reveal-fade 0.2s steps(2); }
+
+/* BattleDex modal. The dialog itself is transparent; the Window inside is the
+   visible panel. The right/bottom padding leaves room for the window's shadow,
+   and the dialog scrolls when there are more fighters than fit. */
+.dex-dialog {
+  width: min(1100px, calc(100vw - 2 * var(--space-4)));
+  max-width: none;
+  max-height: calc(100dvh - 2 * var(--space-4));
+  margin: auto;
+  padding: 0 6px 6px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+}
+
+.dex-dialog::backdrop {
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 2px, rgb(0 0 0 / 0.22) 2px 3px),
+    rgb(10 6 24 / 0.78);
+}
+
+.dex-dialog[open] .win { animation: power-on 0.3s steps(4) backwards; }
+
+/* Keep the title bar (and its close button) in view while the fighters scroll */
+.dex-dialog .bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+/* The page behind an open modal doesn't scroll */
+html:has(dialog[open]) { overflow: hidden; }
+
+/* Real close button in a title bar, matching the decorative window controls */
+.bar__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--ink);
+  background: var(--text);
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  box-shadow: inset -2px -2px 0 #b9a8e6;
+  cursor: pointer;
+}
+
+.bar__close svg { width: 12px; height: 12px; }
+.bar__close:hover { background: var(--gold); }
+.bar__close:active { box-shadow: inset 2px 2px 0 #b9a8e6; }
 
 /* ==========================================================================
    Form controls
@@ -407,9 +505,9 @@ ul { list-style: none; margin: 0; padding: 0; }
 
 .field__label {
   display: block;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
   font-family: var(--font-display);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1;
   text-transform: uppercase;
   color: var(--gold);
@@ -437,15 +535,15 @@ ul { list-style: none; margin: 0; padding: 0; }
 .input {
   display: block;
   width: 100%;
-  height: 50px;
-  padding: 6px 12px;
+  height: 64px;
+  padding: 6px 16px;
   font-family: var(--font-body);
-  font-size: 28px;
+  font-size: 36px;
   color: var(--cyan);
   text-shadow: 0 0 6px rgb(45 226 230 / 0.6);
   caret-color: var(--pink);
   background: var(--ink);
-  border: 3px solid var(--violet);
+  border: 3px solid var(--violet-line);
   border-radius: 0;
   box-shadow: inset 3px 3px 0 #000;
 }
@@ -463,7 +561,8 @@ ul { list-style: none; margin: 0; padding: 0; }
   box-shadow: inset 3px 3px 0 #000, 0 0 0 3px var(--pink), 0 0 18px rgb(255 62 165 / 0.7);
 }
 
-.input:disabled {
+/* Locked while a fight runs (read-only, so focus stays put) */
+.input:read-only {
   color: var(--text-faint);
   text-shadow: none;
   border-color: var(--panel-2);
@@ -528,15 +627,22 @@ ul { list-style: none; margin: 0; padding: 0; }
   box-shadow: inset 2px 2px 0 var(--violet-dark);
 }
 
-.btn:disabled {
+/* aria-disabled is used where a button must keep focus while it waits */
+.btn:disabled,
+.btn[aria-disabled='true'],
+.btn[aria-disabled='true']:hover,
+.btn[aria-disabled='true']:active {
   color: var(--text-faint);
   background: #2a1d55;
   box-shadow: 4px 4px 0 var(--ink);
+  transform: none;
   cursor: not-allowed;
 }
 
 /* Fight! while a fight runs: held down, still pink */
-.btn--primary[aria-busy='true']:disabled {
+.btn--primary[aria-busy='true'],
+.btn--primary[aria-busy='true']:hover,
+.btn--primary[aria-busy='true']:active {
   color: var(--ink);
   background: var(--pink);
   transform: translate(4px, 4px);
@@ -567,20 +673,40 @@ ul { list-style: none; margin: 0; padding: 0; }
    Arena
    ========================================================================== */
 
+.arena > .win__body { padding: var(--space-6) var(--space-6) var(--space-5); }
+
+/* Two inputs either side of the VS sticker, with the Fight! button centred
+   underneath as the main call to action. */
 .fight-form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: start;
-  gap: var(--space-1) 20px;
+  gap: var(--space-1) var(--space-5);
 }
 
-.fight-form .vs-badge { margin-top: 18px; }
+.fight-form .vs-badge { margin-top: 26px; }
+
+/* Fight! (and New fight, once a verdict is in) centred under the inputs */
+.fight-form__actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4) var(--space-5);
+  margin-top: var(--space-2);
+}
+
+.fight-form__new {
+  height: 64px;
+  padding-inline: var(--space-5);
+  font-size: 14px;
+}
 
 .fight-form__submit {
-  height: 50px;
-  margin-top: 20px;
-  padding-inline: 26px;
-  font-size: 14px;
+  min-width: 260px;
+  height: 64px;
+  padding-inline: var(--space-6);
+  font-size: 18px;
 }
 
 /* The arcade screen the loading, error and result states play on */
@@ -883,7 +1009,7 @@ ul { list-style: none; margin: 0; padding: 0; }
   --reveal-slide: 0.5s;
   --reveal-flip: 0.5s;
   --reveal-settle: 1.4s; /* when the flips have finished */
-  --save-h: 44px;        /* height of the save row, so the VS sticker can centre on the cards */
+  --save-h: 44px;        /* height of the save row */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -891,9 +1017,10 @@ ul { list-style: none; margin: 0; padding: 0; }
   padding-top: var(--space-4);
 }
 
+/* Top-aligned, so a message under one Save button doesn't push its card out of line */
 .winner-card__cards {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   gap: 56px;
 }
@@ -905,8 +1032,9 @@ ul { list-style: none; margin: 0; padding: 0; }
   gap: 22px;
 }
 
+/* Centred on the cards: half a card's height (5:7) minus half the sticker */
 .winner-card__vs {
-  margin-bottom: calc(var(--save-h) + 22px);
+  margin-top: calc(var(--card-w) * 0.7 - 34px);
   animation: reveal-fade 0.3s steps(3) 0.2s backwards;
 }
 
@@ -997,11 +1125,6 @@ ul { list-style: none; margin: 0; padding: 0; }
   animation: reveal-fade 0.3s steps(3) calc(var(--reveal-settle) + 0.1s) backwards;
 }
 
-.fight-debug {
-  font-size: 18px;
-  color: var(--text-faint);
-}
-
 @keyframes reveal-slide {
   from { opacity: 0; transform: translateX(var(--slide-from)); }
 }
@@ -1082,6 +1205,15 @@ ul { list-style: none; margin: 0; padding: 0; }
    ========================================================================== */
 
 .battledex .win__body { padding: 28px var(--space-5) var(--space-6); }
+
+/* Actions for the whole BattleDex, above the grid */
+.dex-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-5);
+}
+
+.dex-toolbar .btn { padding-inline: 14px; }
 
 .dex-grid {
   display: grid;
@@ -1176,11 +1308,8 @@ ul { list-style: none; margin: 0; padding: 0; }
    ========================================================================== */
 
 .mock-panel {
-  position: fixed;
-  right: var(--space-4);
-  bottom: 10px;
-  z-index: 10;
-  max-width: calc(100vw - 2 * var(--space-4));
+  position: relative;
+  margin-left: auto;
 }
 
 .mock-panel__toggle {
@@ -1254,7 +1383,7 @@ ul { list-style: none; margin: 0; padding: 0; }
   height: 22px;
   margin: 0;
   background: var(--ink);
-  border: 3px solid var(--violet);
+  border: 3px solid var(--violet-line);
   border-radius: 0;
   cursor: pointer;
 }
@@ -1306,27 +1435,33 @@ ul { list-style: none; margin: 0; padding: 0; }
   .logo { font-size: 14px; text-shadow: 2px 2px 0 var(--pink); }
   .logo__mark { width: 32px; height: 32px; }
   .tagline { font-size: 20px; }
+  .dex-open { margin-left: 0; }
+  .dex-dialog { width: calc(100vw - 2 * var(--space-2)); max-height: calc(100dvh - 2 * var(--space-2)); }
 
   .app-main { gap: var(--space-6); padding: 22px 14px var(--space-6); }
 
-  .app-footer { align-items: flex-start; padding-right: 150px; }
   .app-footer__text { font-size: 18px; }
 
   .win { box-shadow: 5px 5px 0 var(--pink); }
   .win--idle { box-shadow: 5px 5px 0 var(--cyan); }
   .win__body { padding: var(--space-4) 14px; }
 
+  .arena > .win__body { padding: 20px 14px var(--space-4); }
+  .input { height: 56px; font-size: 30px; }
   .fight-form { grid-template-columns: minmax(0, 1fr); }
   .fight-form .vs-badge { justify-self: center; margin: 0; width: 50px; height: 50px; font-size: 11px; }
-  .fight-form__submit { width: 100%; margin-top: var(--space-2); }
+  .fight-form__actions { flex-direction: column; gap: var(--space-3); }
+  .fight-form__submit { width: 100%; min-width: 0; height: 58px; font-size: 15px; }
+  .fight-form__new { width: 100%; height: 52px; font-size: 12px; }
 
   .result { padding: 30px 12px var(--space-4); }
 
   .fight-loading__cards,
   .winner-card__cards { gap: var(--space-3); }
 
-  .loading-slot { --card-w: min(140px, calc((100vw - 140px) / 2)); }
-  .reveal { --card-w: min(150px, calc((100vw - 130px) / 2)); }
+  /* Two cards, the VS sticker and the gaps must fit inside the arcade screen */
+  .loading-slot,
+  .winner-card__cards { --card-w: min(150px, calc((100vw - 160px) / 2)); }
 
   .result .vs-badge--large { width: 40px; height: 40px; font-size: 10px; }
   .fight-loading .vs-badge { margin-bottom: 70px; }
@@ -1339,14 +1474,173 @@ ul { list-style: none; margin: 0; padding: 0; }
   .card { padding: 6px; gap: 5px; }
 
   .winner-card__fighter { gap: 14px; }
-  .winner-card__vs { margin-bottom: calc(var(--save-h) + 14px); }
+  .winner-card__vs { margin-top: calc(var(--card-w) * 0.7 - 20px); }
   .save-fighter__btn { white-space: normal; line-height: 1.3; font-size: 8px; }
 
   .verdict__winner { font-size: 12px; }
   .verdict__reasoning { font-size: 22px; }
 
   .battledex .win__body { padding: 20px 14px 24px; }
+  .dex-grid__actions .btn { padding-inline: 4px; }
+  .dex-grid__actions--confirm { padding: 6px; }
   .dex-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5) var(--space-4); }
+}
+
+/* ==========================================================================
+   Ambient motion
+   Small always-on effects that make the cabinet feel switched on. They move
+   in steps(), like sprite frames, and only animate transform and opacity so
+   the browser can run them cheaply. All of them stop under reduced motion
+   (rule below).
+   ========================================================================== */
+
+/* Night sky: two layers of pixel stars, blinking out of step with each other */
+.app-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.app-sky::before,
+.app-sky::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  animation: twinkle 3s steps(1) infinite;
+}
+
+.app-sky::before {
+  background:
+    radial-gradient(1.5px 1.5px at 40px 30px, var(--text) 99%, transparent),
+    radial-gradient(1.5px 1.5px at 210px 80px, var(--cyan) 99%, transparent),
+    radial-gradient(1.5px 1.5px at 120px 170px, var(--pink) 99%, transparent),
+    radial-gradient(1.5px 1.5px at 280px 220px, var(--text) 99%, transparent);
+  background-size: 320px 260px;
+}
+
+.app-sky::after {
+  background:
+    radial-gradient(1.5px 1.5px at 90px 60px, var(--cyan) 99%, transparent),
+    radial-gradient(1.5px 1.5px at 330px 40px, var(--text) 99%, transparent),
+    radial-gradient(1.5px 1.5px at 250px 190px, var(--gold) 99%, transparent),
+    radial-gradient(1.5px 1.5px at 30px 250px, var(--text) 99%, transparent);
+  background-size: 410px 300px;
+  animation-duration: 4.2s;
+  animation-delay: -1.5s;
+}
+
+/* Neon floor rolls toward the viewer */
+.app-floor::after { animation: floor-scroll 4s linear infinite; }
+
+/* CRT roll: a faint bright band drifting down the screen */
+.app::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 99;
+  height: 140px;
+  pointer-events: none;
+  background: linear-gradient(transparent, rgb(253 246 227 / 0.035), transparent);
+  animation: crt-roll 9s linear infinite;
+}
+
+/* Neon sign: the logo flickers now and then, the bolt pulses */
+.logo { animation: neon-flicker 7s steps(1) infinite; }
+.logo__mark svg { animation: bolt-charge 2.4s steps(1) infinite; }
+
+/* Power-on: windows switch on like a CRT when the page loads */
+.app-main > .win { animation: power-on 0.45s steps(5) backwards; }
+
+/* Attract mode: a ready Fight! button glows on and off */
+.fight-form__submit { position: relative; }
+
+.fight-form__submit:not(:disabled):not([aria-busy='true'])::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  pointer-events: none;
+  box-shadow: 0 0 16px 2px rgb(255 62 165 / 0.75);
+  animation: attract 1.2s steps(1) infinite;
+}
+
+/* The VS sticker wobbles now and then */
+.fight-form .vs-badge { animation: vs-wobble 5s steps(1) infinite; }
+
+/* Empty BattleDex: the card back bobs like an idle sprite */
+.empty-state__card { animation: idle-bob 1.2s steps(1) infinite; }
+
+/* BattleDex cards lift on hover and a foil shine sweeps across the art */
+.card__art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgb(253 246 227 / 0.28) 45%, transparent 55%);
+  transform: translateX(-110%);
+}
+
+@media (hover: hover) {
+  .dex-card .card { transition: transform 0.15s steps(2), box-shadow 0.15s steps(2); }
+
+  .dex-card:hover .card {
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0 var(--pink);
+  }
+
+  .dex-card:hover .card__art::after { animation: card-shine 0.6s steps(6); }
+}
+
+@keyframes twinkle {
+  50% { opacity: 0.25; }
+}
+
+@keyframes floor-scroll {
+  to { transform: translateY(64px); }
+}
+
+@keyframes crt-roll {
+  from { transform: translateY(-140px); }
+  to { transform: translateY(100vh); }
+}
+
+@keyframes neon-flicker {
+  0%, 100% { opacity: 1; }
+  92% { opacity: 0.55; }
+  93% { opacity: 1; }
+  95% { opacity: 0.7; }
+  96% { opacity: 1; }
+}
+
+@keyframes bolt-charge {
+  50% { opacity: 0.6; }
+}
+
+@keyframes power-on {
+  0% { opacity: 0; transform: scale(0.6, 0.02); }
+  40% { opacity: 1; transform: scale(1, 0.02); }
+}
+
+@keyframes attract {
+  50% { opacity: 0; }
+}
+
+@keyframes vs-wobble {
+  0%, 100% { transform: rotate(-8deg); }
+  84% { transform: rotate(-3deg); }
+  88% { transform: rotate(-11deg); }
+  92% { transform: rotate(-6deg); }
+  96% { transform: rotate(-8deg); }
+}
+
+@keyframes idle-bob {
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes card-shine {
+  to { transform: translateX(110%); }
 }
 
 @media (prefers-reduced-motion: reduce) {

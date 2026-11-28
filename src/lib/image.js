@@ -89,14 +89,5 @@ export async function compressImage(src) {
     if (dataUrlBytes(dataUrl) <= MAX_BYTES) break
   }
 
-  if (import.meta.env.DEV) {
-    const kb = (bytes) => `${(bytes / 1024).toFixed(1)}KB`
-    const before = src.startsWith('data:') ? kb(dataUrlBytes(src)) : 'remote'
-    console.info(
-      `compressImage: ${img.naturalWidth}×${img.naturalHeight} ${before} → ` +
-        `${TARGET_W}×${TARGET_H} ${type.slice(6)} ${kb(dataUrlBytes(dataUrl))}`,
-    )
-  }
-
   return dataUrl
 }
