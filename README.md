@@ -5,22 +5,29 @@ Save the fighters you like to your **BattleDex** and pull them back into later f
 
 The app is styled as an 80s/90s arcade cabinet ("Arcade '89").
 
-> **Status: Phase 1.** The front end is complete and runs on **mock APIs**: verdicts and
-> card art are generated locally with realistic delays. No API keys are needed. The real
-> Claude (verdicts) and OpenAI (images) calls arrive in Phase 2. See `project-build.md`.
+> **Status: Phase 2.** Verdicts come from Claude and card art from OpenAI, through Vercel
+> serverless functions in `api/`. The original mock APIs are still available for local
+> development (`npm run dev:mock`). See `project-build.md`.
 
 ## Running it
 
-You need Node.js 20.19+ or 22.12+ (Vite's minimum).
+You need Node.js 20.19+ or 22.12+ (Vite's minimum). Copy `.env.example` to `.env.local` and
+fill in `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`.
 
 ```bash
 npm install
-npm run dev       # dev server at http://localhost:5173
+npm run dev       # http://localhost:5173 with the real APIs (Vite runs the api/ functions)
+npm run dev:mock  # the same with the mock APIs and the Mock API panel: no keys, no cost
 npm run build     # production build in dist/
-npm run preview   # serve the production build
+npm run preview   # serve the production build (static only: no api/ functions)
 ```
 
-`npm run check:schema` checks the verdict schema used by the future server function.
+Checks: `npm run check:schema` (verdict schema, offline), `npm run test:judge` (the Judge test
+matchups, real API calls) and `npm run test:image -- "Name"` (image refusal checks, plus real
+generations saved to `.image-check/`).
+
+Card art is refused for many well-known copyrighted characters (for example "Goku"). Those
+fighters get placeholder art and the fight still completes.
 
 ## How it works
 
@@ -35,7 +42,7 @@ Everything is stored in your browser (localStorage). Images are compressed to ab
 
 ## Testing the failure cases
 
-In development a **Mock API** button sits in the status bar at the bottom. It opens switches to:
+With `npm run dev:mock` a **Mock API** button sits in the status bar at the bottom. It opens switches to:
 
 - fail every verdict (shows the **Try again** popup),
 - refuse images for every fighter or for named fighters (cards show placeholder art),
@@ -52,10 +59,10 @@ src/
   App.jsx            page shell: header, Arena, BattleDex modal, status bar
   components/        UI (Window and pixel icons, Arena, cards, BattleDex, Mock API panel)
   hooks/             useFight (fight state), useBattleDex (live saved fighters)
-  api/               the API layer the UI calls; mocks for now
+  api/               the API layer the UI calls: real.js (/api/*) or mock.js
   lib/               storage, image compression, validation, fight flow
   index.css          theme tokens and all styles
-api/                 Vercel serverless functions (Phase 2): judge prompt, verdict schema
+api/                 Vercel serverless functions: verdict.js, image.js (prompts, schema, helpers in _*/)
 project-brief.md     product decisions
 project-build.md     staged build plan
 ```

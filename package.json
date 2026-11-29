@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "check:schema": "node scripts/check-verdict-schema.js",
     "test:judge": "node --env-file=.env.local scripts/run-judge-matchups.js",
-    "test:image": "node --env-file=.env.local scripts/run-image-check.js"
+    "test:image": "node --env-file=.env.local scripts/run-image-check.js",
+    "dev:mock": "vite --mode mock"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

@@ -6,11 +6,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Battleground: type two fighters and get an AI verdict on who wins, plus trading card art for both. Built with Vite + React 19 (plain JavaScript, ESM). Hosting and serverless functions are on Vercel.
 
-`project-brief.md` holds the product decisions. `project-build.md` is the staged build plan. Work goes **one stage at a time**: don't start the next stage until the current one is done, and check the stage's tasks and "Done when" before building. The project is in **Phase 2 (real APIs)**. API keys are in `.env.local` locally and in Vercel's environment variables; the UI still runs on the mocks until Stage 18.
+`project-brief.md` holds the product decisions. `project-build.md` is the staged build plan. Work goes **one stage at a time**: don't start the next stage until the current one is done, and check the stage's tasks and "Done when" before building. The project is in **Phase 2 (real APIs)**. API keys are in `.env.local` locally and in Vercel's environment variables; the UI calls the real functions, and the mocks remain for local dev (`npm run dev:mock`). Nothing is pushed or deployed until the Phase 3 limits are in place.
 
 ## Commands
 
-- `npm run dev`: start the Vite dev server
+- `npm run dev`: Vite dev server with the **real** APIs. A dev-only plugin in `vite.config.js` runs the `api/*.js` handlers (Vercel-style `req`/`res`) and loads the keys from `.env.local`. `vercel dev` needs Windows Developer Mode (symlinks).
+- `npm run dev:mock`: the same with the mock APIs and the Mock API failure panel (`.env.mock` sets `VITE_USE_MOCKS=true`)
 - `npm run build`: production build to `dist/`
 - `npm run preview`: serve the production build
 
@@ -19,7 +20,7 @@ There is no linter or test runner. `npm run check:schema` checks the verdict sch
 ## Architecture
 
 - **`src/`**: the browser app. `App.jsx` lays out `Header`, `Arena` (fighter inputs and fight result) and `BattleDex` (saved fighters, shown in a modal opened from the header button).
-  - `src/api/`: the API layer the UI calls. It exposes `getVerdict(fighterA, fighterB)` → `{ winner, reasoning }` and `generateImage(name)`. In Phase 1 these are mocks with realistic delays and a switch to simulate failures. The UI must only go through this layer, so mocks can later be swapped for the real `/api/*` functions without touching components.
+  - `src/api/`: the API layer the UI calls. It exposes `getVerdict(fighterA, fighterB)` → `{ winner, reasoning }` and `generateImage(name)`. `index.js` picks `real.js` (fetches `/api/*`; any verdict failure throws `VerdictError`) or, only in dev with `VITE_USE_MOCKS=true`, `mock.js` (realistic delays and failure switches). The UI must only go through this layer.
   - `src/lib/`: `storage.js` (all localStorage access: `getCharacters`, `findCharacter`, `saveCharacter`, `deleteCharacter`) and `image.js` (`compressImage`). Nothing else touches localStorage directly; the storage layer gets swapped for a database in Phase 3.
 - **`api/`**: Vercel serverless functions (Phase 2). Files and folders starting with `_` are not exposed as routes.
   - `api/_prompts/judge.js`: the Judge System Prompt plus `buildJudgeUserMessage`, which labels the names "Fighter A"/"Fighter B" (as the prompt expects), wraps them in `<fighter_a>`/`<fighter_b>` tags and strips `<`/`>`. This file is **server-only**: never import it from `src/`, or the prompt ships to the browser.
