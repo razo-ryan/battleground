@@ -4,6 +4,7 @@
 //   ?failVerdict             every verdict fails
 //   ?refuse=all              every image is refused
 //   ?refuse=Goku,10 cows     only these fighters' images are refused (case-insensitive)
+//   ?cooldown=5              seconds until the next fight (default 20; the real limit is 180)
 //
 // Or change it live from the browser console in dev:
 //   battleapi.mockSettings.failVerdict = true
@@ -12,8 +13,10 @@
 function fromUrl() {
   const params = new URLSearchParams(typeof location === 'undefined' ? '' : location.search)
   const refuse = params.get('refuse')
+  const cooldown = Number(params.get('cooldown'))
   return {
     failVerdict: params.has('failVerdict'),
+    cooldownSeconds: params.has('cooldown') && cooldown >= 0 ? cooldown : 20,
     // false = never refuse, true = always refuse, array = refuse only these names
     refuseImages:
       refuse === null ? false

@@ -22,9 +22,12 @@ npm run build     # production build in dist/
 npm run preview   # serve the production build (static only: no api/ functions)
 ```
 
-Checks: `npm run check:schema` (verdict schema, offline), `npm run test:judge` (the Judge test
-matchups, real API calls) and `npm run test:image -- "Name"` (image refusal checks, plus real
-generations saved to `.image-check/`).
+Checks: `npm run check:schema` (verdict schema, offline), `npm run check:limit` (rate limit,
+no AI calls), `npm run test:judge` (the Judge test matchups, real API calls) and
+`npm run test:image -- "Name"` (image refusal checks, plus real generations saved to `.image-check/`).
+
+**Rate limit:** 1 fight every 3 minutes per IP, enforced on the server (Upstash Redis on Vercel,
+in memory during local dev). After each fight the Fight button counts down ("Next fight in 2:41").
 
 Card art is refused for many well-known copyrighted characters (for example "Goku"). Those
 fighters get placeholder art and the fight still completes.
@@ -49,6 +52,7 @@ With `npm run dev:mock` a **Mock API** button sits in the status bar at the bott
 - pretend the BattleDex is full (saving shows a "delete some fighters" message).
 
 The same switches can be set from the URL: `?failVerdict`, `?refuse=all`, `?refuse=Goku,10 cows`, `?dexFull`.
+Mock fights use a 20-second cooldown so the countdown is quick to test; change it with `?cooldown=5`.
 The browser console also has `battledex` (storage) and `battleapi` (API layer) helpers.
 None of this ships in a production build.
 

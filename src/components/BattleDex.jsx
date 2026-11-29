@@ -5,6 +5,7 @@ import { CloseIcon, DexIcon } from './icons.jsx'
 import { useBattleDex } from '../hooks/useBattleDex.js'
 import { regenerateFighter } from '../lib/fighters.js'
 import { deleteAllCharacters, deleteCharacter } from '../lib/storage.js'
+import { formatCountdown } from '../lib/time.js'
 import ConfirmDialog from './ConfirmDialog.jsx'
 
 // The saved fighters. Each one can have its art regenerated or be deleted
@@ -42,7 +43,11 @@ function DexItem({ character, onDeleted }) {
       setMessage(REGENERATE_MESSAGES[outcome])
     } catch (err) {
       console.error(`Could not regenerate "${character.name}"`, err)
-      setMessage(err.name === 'BattleDexFullError' ? err.message : 'Could not regenerate the art. Try again.')
+      setMessage(
+        err.name === 'BattleDexFullError' ? err.message
+        : err.name === 'RateLimitError' ? `New art is on cooldown. Try again in ${formatCountdown(err.retryAfter)}.`
+        : 'Could not regenerate the art. Try again.',
+      )
     } finally {
       setMode('idle')
     }

@@ -1,7 +1,9 @@
-// BattleDex storage. This is the ONLY module that touches localStorage, so it can
-// be swapped for a real backend in Phase 3 without changing any components.
+// BattleDex storage. This is the ONLY module that touches localStorage, so
+// storage details stay out of the components.
 //
 // The BattleDex stores fighters only. Fights and verdicts are never saved.
+// Apart from the BattleDex, the only other thing kept is the fight cooldown's
+// end time (see the bottom of this file), so a refresh doesn't hide the timer.
 //
 // Character shape:
 //   {
@@ -164,4 +166,28 @@ export function deleteCharacter(id) {
   if (remaining.length === characters.length) return false
   writeAll(remaining)
   return true
+}
+
+// --- Fight cooldown ------------------------------------------------------------
+// When the next fight is allowed, as a timestamp in ms. The server enforces the
+// limit; this only keeps the countdown showing across page refreshes.
+
+const COOLDOWN_KEY = 'battleground.cooldownUntil.v1'
+
+export function getCooldownUntil() {
+  try {
+    const value = Number(localStorage.getItem(COOLDOWN_KEY))
+    return Number.isFinite(value) && value > Date.now() ? value : 0
+  } catch {
+    return 0
+  }
+}
+
+export function setCooldownUntil(timestamp) {
+  try {
+    if (timestamp > Date.now()) localStorage.setItem(COOLDOWN_KEY, String(timestamp))
+    else localStorage.removeItem(COOLDOWN_KEY)
+  } catch {
+    // Storage blocked: the countdown just won't survive a refresh.
+  }
 }

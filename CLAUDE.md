@@ -15,14 +15,16 @@ Battleground: type two fighters and get an AI verdict on who wins, plus trading 
 - `npm run build`: production build to `dist/`
 - `npm run preview`: serve the production build
 
-There is no linter or test runner. `npm run check:schema` checks the verdict schema offline; `npm run test:judge` runs the Judge test matchups (real API calls, costs a few cents).
+There is no linter or test runner. `npm run check:schema` checks the verdict schema offline; `npm run check:limit` checks the rate limiter and the routes' 429s (no AI calls; uses Upstash if the `KV_*` vars are in `.env.local`, else memory); `npm run test:judge` runs the Judge test matchups (real API calls, costs a few cents).
 
 ## Architecture
 
 - **`src/`**: the browser app. `App.jsx` lays out `Header`, `Arena` (fighter inputs and fight result) and `BattleDex` (saved fighters, shown in a modal opened from the header button).
   - `src/api/`: the API layer the UI calls. It exposes `getVerdict(fighterA, fighterB)` → `{ winner, reasoning }` and `generateImage(name)`. `index.js` picks `real.js` (fetches `/api/*`; any verdict failure throws `VerdictError`) or, only in dev with `VITE_USE_MOCKS=true`, `mock.js` (realistic delays and failure switches). The UI must only go through this layer.
-  - `src/lib/`: `storage.js` (all localStorage access: `getCharacters`, `findCharacter`, `saveCharacter`, `deleteCharacter`) and `image.js` (`compressImage`). Nothing else touches localStorage directly.
-- **`api/`**: Vercel serverless functions (Phase 2). Files and folders starting with `_` are not exposed as routes.
+  - `src/lib/`: `storage.js` (all localStorage access: `getCharacters`, `findCharacter`, `saveCharacter`, `deleteCharacter`, plus `getCooldownUntil`/`setCooldownUntil` for the fight countdown) and `image.js` (`compressImage`). Nothing else touches localStorage directly.
+  - Fight cooldown: `getVerdict` returns `cooldownSeconds`, and a 429 throws `RateLimitError` (`retryAfter`). `useCooldown` keeps the end time in storage; `Arena` shows it on the Fight button ("Next fight in 2:41") and blocks fights until zero. A rate-limited fight goes back to idle with the countdown, not an error.
+- **`api/`**: Vercel serverless functions. Files and folders starting with `_` are not exposed as routes.
+  - `api/_lib/rate-limit.js`: **1 fight per 3 minutes per IP** = per window, 1 verdict slot (released if the verdict fails) and 2 image slots (Regenerate uses these too). Upstash Redis via `KV_REST_API_URL`/`KV_REST_API_TOKEN`; in-memory in local dev; on Vercel without them, or if Redis errors, routes answer 503 (fail closed). Input is validated before a slot is taken.
   - `api/_prompts/judge.js`: the Judge System Prompt plus `buildJudgeUserMessage`, which labels the names "Fighter A"/"Fighter B" (as the prompt expects), wraps them in `<fighter_a>`/`<fighter_b>` tags and strips `<`/`>`. This file is **server-only**: never import it from `src/`, or the prompt ships to the browser.
   - `api/verdict.js` (`POST /api/verdict`) is a thin route over `api/_lib/judge-fight.js`, which validates and cleans the names, calls Claude (`claude-opus-5-5`, low effort, structured outputs) and rejects schema mismatches, refusals, prompt leaks and over-long reasoning. `npm run test:judge` runs the test matchups in `api/_tests/` against it (real API calls, reads `.env.local`).
   - `api/image.js` (`POST /api/image`) is a thin route over `api/_lib/card-art.js`, which calls OpenAI (`gpt-image-2`, 720×1008 WebP) with the fixed 16-bit pixel art style in `api/_prompts/image.js` and returns `{ status: 'ok', image }` (a data URL) or `{ status: 'refused' }` on a safety refusal, the same shapes as the mock. Copyrighted characters (e.g. "Goku") are usually refused; that's expected and shows the placeholder. `npm run test:image -- "Name"` runs offline checks and saves real generations to `.image-check/` (gitignored).

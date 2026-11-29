@@ -1,5 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useFight } from '../hooks/useFight.js'
+import { useCooldown } from '../hooks/useCooldown.js'
+import { describeCountdown, formatCountdown } from '../lib/time.js'
 import FightLoading from './FightLoading.jsx'
 import WinnerCard from './WinnerCard.jsx'
 import Window, { TitleBar } from './Window.jsx'
@@ -64,12 +66,37 @@ function FightError({ error, names, onRetry }) {
   )
 }
 
+// Screen reader text for the cooldown: announced once when it starts (with the
+// wait) and once when the next fight is ready, instead of on every tick.
+function useCooldownNotice({ active, secondsLeft }) {
+  const [notice, setNotice] = useState('')
+  const wasActive = useRef(active)
+  const startSeconds = useRef(secondsLeft)
+  startSeconds.current = secondsLeft
+
+  useEffect(() => {
+    if (active && !wasActive.current) {
+      setNotice(`Next fight available in ${describeCountdown(startSeconds.current)}.`)
+    } else if (!active && wasActive.current) {
+      setNotice('Ready for the next fight.')
+    }
+    wasActive.current = active
+  }, [active])
+
+  return notice
+}
+
 export default function Arena() {
   const [fighterA, setFighterA] = useState('')
   const [fighterB, setFighterB] = useState('')
   const [touched, setTouched] = useState({ a: false, b: false })
-  const { status, names, progress, result, error, fight, retry, reset, isLoading } = useFight()
+  const cooldown = useCooldown()
+  const { status, names, progress, result, error, fight, retry, reset, isLoading } = useFight({
+    onCooldown: cooldown.start,
+  })
   const fighterARef = useRef(null)
+  const coolingDown = cooldown.active && !isLoading
+  const cooldownNotice = useCooldownNotice(cooldown)
 
   const validation = validateFighters(fighterA, fighterB)
   const errorA = visibleError(fighterA, validation.a, touched.a)
@@ -80,7 +107,7 @@ export default function Arena() {
 
   function handleSubmit(e) {
     e.preventDefault()
-    if (isLoading) return
+    if (isLoading || cooldown.active) return
     if (!validation.valid) {
       setTouched({ a: true, b: true })
       return
@@ -136,14 +163,16 @@ export default function Arena() {
         <div className="fight-form__actions">
           <button
             type="submit"
-            className="btn btn--primary fight-form__submit"
-            // aria-disabled (not disabled) while fighting keeps focus on the button;
-            // handleSubmit ignores presses until the fight ends.
+            className={`btn btn--primary fight-form__submit${coolingDown ? ' is-cooling' : ''}`}
+            // aria-disabled (not disabled) while fighting or cooling down keeps focus
+            // on the button; handleSubmit ignores presses until it's ready again.
             disabled={!validation.valid}
-            aria-disabled={isLoading || undefined}
+            aria-disabled={isLoading || coolingDown || undefined}
             aria-busy={isLoading}
           >
-            {isLoading ? 'Fighting…' : 'Fight!'}
+            {isLoading ? 'Fighting…'
+              : coolingDown ? `Next fight in ${formatCountdown(cooldown.secondsLeft)}`
+              : 'Fight!'}
           </button>
           {/* Once a verdict is in: clear the result and inputs and start over. */}
           {status === 'result' && (
@@ -152,6 +181,8 @@ export default function Arena() {
             </button>
           )}
         </div>
+        {/* Says when the cooldown starts and ends, not every tick. */}
+        <p className="visually-hidden" aria-live="polite">{cooldownNotice}</p>
       </form>
 
       {status !== 'idle' && (

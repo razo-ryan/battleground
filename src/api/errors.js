@@ -5,3 +5,13 @@ export class VerdictError extends Error {
     this.name = 'VerdictError'
   }
 }
+
+// Thrown by getVerdict or generateImage when the server's rate limit says wait.
+// retryAfter is in seconds. The UI shows the cooldown timer instead of an error.
+export class RateLimitError extends Error {
+  constructor(retryAfter, message = 'You can fight again soon.') {
+    super(message)
+    this.name = 'RateLimitError'
+    this.retryAfter = retryAfter
+  }
+}

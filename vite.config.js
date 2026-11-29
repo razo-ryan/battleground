@@ -60,10 +60,11 @@ function vercelApiDev() {
 }
 
 export default defineConfig(({ mode }) => {
-  // Server-side keys for the dev API above. Copied into the Node process only,
+  // Server-side keys for the dev API above (the KV_* pair is optional: without
+  // it, the rate limit uses an in-memory store). Copied into the Node process only,
   // never into the browser bundle (Vite exposes only VITE_* variables).
   const env = loadEnv(mode, process.cwd(), '')
-  for (const key of ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY']) {
+  for (const key of ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'KV_REST_API_URL', 'KV_REST_API_TOKEN']) {
     if (env[key] && !process.env[key]) process.env[key] = env[key]
   }
 

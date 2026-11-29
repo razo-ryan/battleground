@@ -10,10 +10,12 @@
     "check:schema": "node scripts/check-verdict-schema.js",
     "test:judge": "node --env-file=.env.local scripts/run-judge-matchups.js",
     "test:image": "node --env-file=.env.local scripts/run-image-check.js",
-    "dev:mock": "vite --mode mock"
+    "dev:mock": "vite --mode mock",
+    "check:limit": "node --env-file-if-exists=.env.local scripts/check-rate-limit.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
+    "@upstash/redis": "^1.41.1",
     "openai": "^7.65.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

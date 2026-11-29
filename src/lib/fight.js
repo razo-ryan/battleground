@@ -23,8 +23,11 @@ async function resolveArt(fighter) {
 }
 
 // onProgress(part) is called as each part finishes: 'verdict', 'a' or 'b'.
-// Resolves to { fighters: [a, b], winner, reasoning }. Rejects if the verdict fails.
-export async function runFight(nameA, nameB, onProgress = () => {}) {
+// onCooldown(seconds) is called as soon as the verdict arrives, with the wait
+// before the next fight (the server's window starts then, not when the art is done).
+// Resolves to { fighters: [a, b], winner, reasoning }. Rejects if the verdict
+// fails (VerdictError) or the player must wait (RateLimitError).
+export async function runFight(nameA, nameB, onProgress = () => {}, onCooldown = () => {}) {
   const fighters = [nameA, nameB].map((typed) => {
     const saved = findCharacter(typed)
     // Use the saved name's casing when the fighter is already in the BattleDex.
@@ -34,7 +37,10 @@ export async function runFight(nameA, nameB, onProgress = () => {}) {
   const track = (part, promise) => promise.then((value) => (onProgress(part), value))
 
   const [verdict, artA, artB] = await Promise.all([
-    track('verdict', getVerdict(fighters[0].name, fighters[1].name)),
+    track('verdict', getVerdict(fighters[0].name, fighters[1].name).then((verdict) => {
+      onCooldown(verdict.cooldownSeconds)
+      return verdict
+    })),
     track('a', resolveArt(fighters[0])),
     track('b', resolveArt(fighters[1])),
   ])

@@ -54,7 +54,7 @@ function mockReasoning(winner, loser) {
   return [pick(OPENINGS), ...turns, pick(FINISHES)].map((t) => fill(t, winner, loser)).join(' ')
 }
 
-// Returns { winner, reasoning }. `winner` is exactly fighterA or fighterB.
+// Returns { winner, reasoning, cooldownSeconds }. `winner` is exactly fighterA or fighterB.
 // Throws VerdictError on failure.
 export async function getVerdict(fighterA, fighterB) {
   await wait(between(1000, 2000))
@@ -63,7 +63,7 @@ export async function getVerdict(fighterA, fighterB) {
   const aWins = Math.random() < 0.5
   const winner = aWins ? fighterA : fighterB
   const loser = aWins ? fighterB : fighterA
-  return { winner, reasoning: mockReasoning(winner, loser) }
+  return { winner, reasoning: mockReasoning(winner, loser), cooldownSeconds: mockSettings.cooldownSeconds }
 }
 
 /* --------------------------------------------------------------------------

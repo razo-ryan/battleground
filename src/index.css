@@ -709,6 +709,9 @@ html:has(dialog[open]) { overflow: hidden; }
   font-size: 18px;
 }
 
+/* Cooldown: "Next fight in 2:41" is longer than "Fight!", so it steps down a size. */
+.fight-form__submit.is-cooling { font-size: 14px; }
+
 /* The arcade screen the loading, error and result states play on */
 .result {
   margin-top: var(--space-5);
@@ -1452,6 +1455,7 @@ html:has(dialog[open]) { overflow: hidden; }
   .fight-form .vs-badge { justify-self: center; margin: 0; width: 50px; height: 50px; font-size: 11px; }
   .fight-form__actions { flex-direction: column; gap: var(--space-3); }
   .fight-form__submit { width: 100%; min-width: 0; height: 58px; font-size: 15px; }
+  .fight-form__submit.is-cooling { font-size: 12px; }
   .fight-form__new { width: 100%; height: 52px; font-size: 12px; }
 
   .result { padding: 30px 12px var(--space-4); }
@@ -1557,7 +1561,7 @@ html:has(dialog[open]) { overflow: hidden; }
 /* Attract mode: a ready Fight! button glows on and off */
 .fight-form__submit { position: relative; }
 
-.fight-form__submit:not(:disabled):not([aria-busy='true'])::after {
+.fight-form__submit:not(:disabled):not([aria-busy='true']):not([aria-disabled='true'])::after {
   content: '';
   position: absolute;
   inset: -3px;
