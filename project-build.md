@@ -259,7 +259,7 @@ No backend: no logins, no database. The BattleDex stays in localStorage. The onl
 
 ---
 
-## Phase 4 — Re-fight (current phase)
+## Phase 4 — Re-fight
 
 ### Stage 21: Re-fight from the BattleDex
 - Pick two saved fighters from the BattleDex and fight them without typing.

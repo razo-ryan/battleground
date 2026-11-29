@@ -12,6 +12,10 @@ import ConfirmDialog from './ConfirmDialog.jsx'
 // (after an inline confirmation). The grid updates live as fighters are saved
 // from the winner card.
 //
+// Re-fight: pick two saved fighters and press Fight! in the toolbar. The
+// BattleDex closes and the Arena runs the fight with their saved art, so a
+// re-fight is only a verdict call.
+//
 // Keyboard focus is never dropped: cancelling a delete returns focus to the
 // Delete button, and deleting moves it to the BattleDex title and announces it.
 
@@ -21,7 +25,7 @@ const REGENERATE_MESSAGES = {
   deleted: null,
 }
 
-function DexItem({ character, onDeleted }) {
+function DexItem({ character, onDeleted, pick, canPick, onTogglePick }) {
   // idle | confirming | regenerating
   const [mode, setMode] = useState('idle')
   const [message, setMessage] = useState(null)
@@ -63,8 +67,9 @@ function DexItem({ character, onDeleted }) {
 
   return (
     <li className="dex-grid__item">
-      <div className={`dex-card${busy ? ' is-busy' : ''}`} aria-busy={busy}>
+      <div className={`dex-card${busy ? ' is-busy' : ''}${pick ? ' is-picked' : ''}`} aria-busy={busy}>
         <FighterCard name={character.name} image={character.image} small />
+        {pick && <span className="dex-card__pick-badge" aria-hidden="true">{pick}</span>}
         {busy && (
           <div className="dex-card__overlay" aria-hidden="true">
             <span>Painting…</span>
@@ -94,6 +99,18 @@ function DexItem({ character, onDeleted }) {
         <div className="dex-grid__actions">
           <button
             type="button"
+            className={`btn btn--sm dex-grid__pick${pick ? ' is-picked' : ''}`}
+            onClick={onTogglePick}
+            aria-pressed={Boolean(pick)}
+            disabled={!pick && !canPick}
+            aria-label={pick
+              ? `${character.name}: picked as fighter ${pick} for a re-fight`
+              : `Pick ${character.name} for a re-fight`}
+          >
+            {pick ? `Picked · ${pick}` : 'Pick'}
+          </button>
+          <button
+            type="button"
             className="btn btn--ghost btn--sm"
             onClick={handleRegenerate}
             aria-disabled={busy || undefined}
@@ -119,9 +136,50 @@ function DexItem({ character, onDeleted }) {
   )
 }
 
-function BattleDexPanel({ onClose }) {
+// The re-fight bar: shows the two picks and starts the fight. Blocked while a
+// fight is running or the cooldown is counting down.
+function RefightBar({ picked, cooldown, fighting, onFight }) {
+  const ready = picked.length === 2
+  const blocked = fighting || cooldown.active
+  const label = fighting ? 'Fighting…'
+    : cooldown.active ? `Next fight in ${formatCountdown(cooldown.secondsLeft)}`
+    : 'Fight!'
+
+  return (
+    <div className="refight" role="group" aria-labelledby="refight-title">
+      <p id="refight-title" className="refight__title">Re-fight</p>
+      <p className="refight__picks" aria-live="polite">
+        {picked.length === 0 && 'Pick 2 fighters below.'}
+        {picked.length === 1 && <><strong>{picked[0].name}</strong> vs … pick 1 more</>}
+        {ready && <><strong>{picked[0].name}</strong> vs <strong>{picked[1].name}</strong></>}
+      </p>
+      <button
+        type="button"
+        className={`btn btn--primary btn--sm refight__go${cooldown.active && !fighting ? ' is-cooling' : ''}`}
+        onClick={() => ready && !blocked && onFight()}
+        disabled={!ready}
+        aria-disabled={blocked || undefined}
+      >
+        {label}
+      </button>
+    </div>
+  )
+}
+
+function BattleDexPanel({ onClose, cooldown, fighting, onRefight }) {
   const characters = useBattleDex()
   const count = characters.length
+  // Picked fighter ids, in pick order. Deleted fighters drop out.
+  const [pickedIds, setPickedIds] = useState([])
+  const picked = pickedIds.map((id) => characters.find((c) => c.id === id)).filter(Boolean)
+
+  function togglePick(id) {
+    setPickedIds((ids) => {
+      const live = ids.filter((i) => characters.some((c) => c.id === i))
+      if (live.includes(id)) return live.filter((i) => i !== id)
+      return live.length < 2 ? [...live, id] : live
+    })
+  }
   const titleRef = useRef(null)
   const deleteAllRef = useRef(null)
   const [announcement, setAnnouncement] = useState('')
@@ -182,6 +240,16 @@ function BattleDexPanel({ onClose }) {
       ) : (
         <>
           <div className="dex-toolbar">
+            {count >= 2 ? (
+              <RefightBar
+                picked={picked}
+                cooldown={cooldown}
+                fighting={fighting}
+                onFight={() => onRefight([picked[0].name, picked[1].name])}
+              />
+            ) : (
+              <p className="refight__hint">Save one more fighter to re-fight from the BattleDex.</p>
+            )}
             <button
               ref={deleteAllRef}
               type="button"
@@ -194,7 +262,14 @@ function BattleDexPanel({ onClose }) {
           </div>
           <ul className="dex-grid">
             {characters.map((c) => (
-              <DexItem key={c.id} character={c} onDeleted={handleDeleted} />
+              <DexItem
+                key={c.id}
+                character={c}
+                onDeleted={handleDeleted}
+                pick={picked.findIndex((p) => p.id === c.id) + 1 || null}
+                canPick={picked.length < 2}
+                onTogglePick={() => togglePick(c.id)}
+              />
             ))}
           </ul>
         </>
@@ -217,7 +292,7 @@ function BattleDexPanel({ onClose }) {
 // <dialog>: the browser traps focus inside, Escape closes it, and focus goes
 // back to the header button when it closes. Clicking the backdrop closes it too.
 // The panel only mounts while open, so it starts fresh each time.
-export default function BattleDex({ open, onClose }) {
+export default function BattleDex({ open, onClose, cooldown, fighting, onRefight }) {
   const dialogRef = useRef(null)
 
   useEffect(() => {
@@ -244,7 +319,9 @@ export default function BattleDex({ open, onClose }) {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      {open && <BattleDexPanel onClose={onClose} />}
+      {open && (
+        <BattleDexPanel onClose={onClose} cooldown={cooldown} fighting={fighting} onRefight={onRefight} />
+      )}
     </dialog>
   )
 }

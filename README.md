@@ -41,6 +41,10 @@ fighters get placeholder art and the fight still completes.
 
 Fighters saved in the BattleDex reuse their stored art in later fights; only new fighters get new art.
 Open the BattleDex from the button in the header. There you can **Regenerate** a fighter's art or **Delete** them.
+
+**Re-fight:** in the BattleDex, press **Pick** on two saved fighters, then **Fight!** in the Re-fight bar.
+The BattleDex closes and the fight runs in the Arena with their saved art, so it's only a verdict call.
+The same 3-minute cooldown applies.
 Everything is stored in your browser (localStorage). Images are compressed to about 300×420 first.
 
 ## Testing the failure cases

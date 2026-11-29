@@ -18,7 +18,7 @@ This is a personal project intended to become a portfolio project. There will be
 1. **Front-end with mock APIs.** The full app runs in the browser with mock verdicts and mock images behind a small API layer. No API accounts or keys are needed yet.
 2. **Real APIs.** Vercel serverless functions call Claude (verdict) and OpenAI (images); the mock layer is switched off.
 3. **Rate limit and launch (done).** 1 fight every 3 minutes per IP with a countdown timer, then deploy.
-4. **Re-fight (current phase)** using characters already in the BattleDex.
+4. **Re-fight (done)** using characters already in the BattleDex.
 
 ## 6. Key decisions
 

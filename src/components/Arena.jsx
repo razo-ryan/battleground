@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { useFight } from '../hooks/useFight.js'
-import { useCooldown } from '../hooks/useCooldown.js'
 import { describeCountdown, formatCountdown } from '../lib/time.js'
 import FightLoading from './FightLoading.jsx'
 import WinnerCard from './WinnerCard.jsx'
@@ -86,17 +85,41 @@ function useCooldownNotice({ active, secondsLeft }) {
   return notice
 }
 
-export default function Arena() {
+// Props:
+//   cooldown          from useCooldown (shared with the BattleDex re-fight button)
+//   refight           { names: [a, b] } when a re-fight was picked in the BattleDex
+//   onFightingChange  told whether a fight is running, so the BattleDex can block re-fights
+export default function Arena({ cooldown, refight, onFightingChange }) {
   const [fighterA, setFighterA] = useState('')
   const [fighterB, setFighterB] = useState('')
   const [touched, setTouched] = useState({ a: false, b: false })
-  const cooldown = useCooldown()
   const { status, names, progress, result, error, fight, retry, reset, isLoading } = useFight({
     onCooldown: cooldown.start,
   })
   const fighterARef = useRef(null)
+  const submitRef = useRef(null)
   const coolingDown = cooldown.active && !isLoading
   const cooldownNotice = useCooldownNotice(cooldown)
+
+  useEffect(() => {
+    onFightingChange?.(isLoading)
+  }, [isLoading, onFightingChange])
+
+  // A re-fight from the BattleDex: fill both inputs with the saved names and
+  // fight straight away. Focus moves to the Fight button once the BattleDex
+  // dialog has closed (it hands focus back to the header first).
+  useEffect(() => {
+    if (!refight || isLoading || cooldown.active) return
+    const [a, b] = refight.names
+    setFighterA(a)
+    setFighterB(b)
+    setTouched({ a: false, b: false })
+    fight(a, b)
+    const id = setTimeout(() => submitRef.current?.focus(), 0)
+    return () => clearTimeout(id)
+    // Only a new re-fight request should start a fight.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refight])
 
   const validation = validateFighters(fighterA, fighterB)
   const errorA = visibleError(fighterA, validation.a, touched.a)
@@ -162,6 +185,7 @@ export default function Arena() {
 
         <div className="fight-form__actions">
           <button
+            ref={submitRef}
             type="submit"
             className={`btn btn--primary fight-form__submit${coolingDown ? ' is-cooling' : ''}`}
             // aria-disabled (not disabled) while fighting or cooling down keeps focus
