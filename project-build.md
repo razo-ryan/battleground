@@ -235,7 +235,7 @@ Each stage lists:
 
 ---
 
-## Phase 3 — Rate limit and launch (current phase)
+## Phase 3 — Rate limit and launch
 
 No backend: no logins, no database. The BattleDex stays in localStorage. The only server-side state is the rate limit.
 
@@ -259,7 +259,7 @@ No backend: no logins, no database. The BattleDex stays in localStorage. The onl
 
 ---
 
-## Phase 4 — Re-fight
+## Phase 4 — Re-fight (current phase)
 
 ### Stage 21: Re-fight from the BattleDex
 - Pick two saved fighters from the BattleDex and fight them without typing.

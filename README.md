@@ -29,7 +29,7 @@ no AI calls), `npm run test:judge` (the Judge test matchups, real API calls) and
 **Rate limit:** 1 fight every 3 minutes per IP, enforced on the server (Upstash Redis on Vercel,
 in memory during local dev). After each fight the Fight button counts down ("Next fight in 2:41").
 
-Card art is refused for many well-known copyrighted characters (for example "Goku"). Those
+Card art is sometimes refused, often for well-known copyrighted characters. Those
 fighters get placeholder art and the fight still completes.
 
 ## How it works
