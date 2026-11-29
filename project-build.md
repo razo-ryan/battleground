@@ -9,7 +9,7 @@ Each stage lists:
 
 ---
 
-## Phase 1 — Front-end with mock APIs (current phase)
+## Phase 1 — Front-end with mock APIs
 
 ### Stage 1: Project setup
 **Goal:** a running React app with an agreed folder layout.
@@ -229,33 +229,38 @@ Each stage lists:
 - Vercel serverless function `/api/image` that calls OpenAI with the fixed **trading card** style prompt.
 - Detect refusals and return a "refused" result so the front-end shows the placeholder.
 
-### Stage 18: Switch off mocks and deploy
+### Stage 18: Switch off mocks
 - Point the API layer at the real functions; keep the mocks available for local development.
-- Deploy to Vercel and test end to end.
+- Deploying moves to Stage 20, so nothing goes live before the rate limit exists.
 
 ---
 
-## Phase 3 — Backend
+## Phase 3 — Rate limit and launch (current phase)
 
-### Stage 19: Rate limiting
-- **2 fights per minute per IP**, where one fight counts as one request.
-- Needs shared storage (e.g. Upstash Redis), since serverless functions don't keep memory between calls.
+No backend: no logins, no database. The BattleDex stays in localStorage. The only server-side state is the rate limit.
 
-### Stage 20: Logins
-- Add authentication so each user has their own BattleDex.
+### Stage 19: Rate limit and cooldown timer
+**Goal:** cap API spend per visitor at **1 fight every 3 minutes per IP**, and show players when they can fight again.
 
-### Stage 21: Database and sync
-- Move the BattleDex from localStorage to a database by swapping out the storage layer.
-- Move images to file storage.
-- Offer to import an existing localStorage BattleDex on first login.
+**Tasks**
+- Shared storage for the limit (Upstash Redis via the Vercel Marketplace), since serverless functions don't keep memory between calls. Local dev uses an in-memory limiter, so no Redis is needed on your machine. On Vercel, a missing Redis config blocks fights instead of allowing unlimited ones.
+- **One fight = one slot.** Per IP, in each 3-minute window: at most **1 verdict** and **2 images** (the most one fight can use). The verdict and both images run in parallel, so they're counted separately instead of in order. Either way, nobody gets more than one fight's worth of API calls every 3 minutes.
+- **Regenerate** in the BattleDex uses the same image allowance, so it's blocked during a cooldown that has already used both images.
+- A blocked request returns **429** with the seconds left (`retryAfter`). A successful verdict also returns when the next fight is allowed.
+- **Countdown timer** after each fight: shows the time until the next fight (e.g. "Next fight in 2:41"), placed where it fits best near the verdict or in the header. The Fight button is disabled until it reaches zero.
+- A fight started during the cooldown (e.g. after a page refresh) shows the countdown instead of an error, using the server's `retryAfter`.
+- The IP comes from Vercel's `x-forwarded-for` header.
 
-### Stage 22: Cost controls
-- Per-user limits and monitoring on top of the account spending caps.
+**Done when:** a second fight within 3 minutes is blocked by the server with the correct time left, the countdown shows after every fight and unlocks the Fight button at zero, and Regenerate is limited too.
+
+### Stage 20: Deploy
+- Push to GitHub, so Vercel deploys.
+- Test end to end on the live URL: a fight, a refused image, the cooldown, and that `/api/_*` files aren't served.
 
 ---
 
 ## Phase 4 — Re-fight
 
-### Stage 23: Re-fight from the BattleDex
+### Stage 21: Re-fight from the BattleDex
 - Pick two saved fighters from the BattleDex and fight them without typing.
 - Uses saved images, so a re-fight is only a verdict call.

@@ -10,14 +10,14 @@ Two text inputs, a Fight button, a working verdict with art, a loading state whi
 HTML, CSS, and React (JavaScript, set up with Vite) for the frontend. Vercel for hosting and serverless functions. Claude's API for the verdict. OpenAI's image API for the character art. localStorage for saving BattleDex.
 
 ## 4. What's the long-term vision, beyond just the MVP?
-I would eventually like a real backend where BattleDex characters sync across devices instead of just living in localStorage. I'd also want a quick re-fight option using characters already saved in the BattleDex, instead of typing two new ones every time.
+A quick re-fight option using characters already saved in the BattleDex, instead of typing two new ones every time.
 
-This is a personal project for now, but it's intended to become a portfolio project, which will require logins, rate limiting, and cost controls (and therefore a real backend).
+This is a personal project intended to become a portfolio project. There will be **no backend**: no logins and no database, and the BattleDex stays in localStorage. Costs are controlled by a per-IP rate limit and the spending caps on the API accounts.
 
 ## 5. Build phases
-1. **Front-end with mock APIs (current phase).** The full app runs in the browser with mock verdicts and mock images behind a small API layer. No API accounts or keys are needed yet.
+1. **Front-end with mock APIs.** The full app runs in the browser with mock verdicts and mock images behind a small API layer. No API accounts or keys are needed yet.
 2. **Real APIs.** Vercel serverless functions call Claude (verdict) and OpenAI (images); the mock layer is switched off.
-3. **Backend.** Logins, rate limiting, cost controls, and BattleDex sync across devices.
+3. **Rate limit and launch (current phase).** 1 fight every 3 minutes per IP with a countdown timer, then deploy.
 4. **Re-fight** using characters already in the BattleDex.
 
 ## 6. Key decisions
@@ -48,7 +48,7 @@ This is a personal project for now, but it's intended to become a portfolio proj
 
 ### Technical notes
 - OpenAI image URLs expire and base64 images are large, so every image is **downsized and compressed** (portrait ~300×420, WebP with JPEG fallback) when its fighter is saved to localStorage. At roughly 20–40KB each, the BattleDex can hold 100+ characters.
-- Keep BattleDex access behind a small storage layer (e.g. `saveCharacter`, `getCharacters`, `findCharacter`, `deleteCharacter`) so localStorage can later be swapped for a real backend.
+- Keep BattleDex access behind a small storage layer (e.g. `saveCharacter`, `getCharacters`, `findCharacter`, `deleteCharacter`) so localStorage access stays in one place.
 - Keep API calls behind a small API layer so mock verdicts/images can be swapped for real ones without touching the UI.
-- Rate limit: **2 fights per minute per IP**. A fight counts as one request, no matter how many API calls it makes (verdict + up to 2 images). Enforced server-side, so it ships with the backend work.
+- Rate limit: **1 fight every 3 minutes per IP**. A fight counts as one, no matter how many API calls it makes (verdict + up to 2 images). Enforced server-side with shared storage (Upstash Redis). After each fight a **countdown timer** shows when the next fight is allowed.
 - Set spending caps on both the Anthropic and OpenAI accounts from day one.
