@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Battleground: type two fighters and get an AI verdict on who wins, plus trading card art for both. Built with Vite + React 19 (plain JavaScript, ESM). Hosting and serverless functions are on Vercel.
 
-`project-brief.md` holds the product decisions. `project-build.md` is the staged build plan. Work goes **one stage at a time**: don't start the next stage until the current one is done, and check the stage's tasks and "Done when" before building. The project is in **Phase 1 (front-end with mock APIs)**, so no API keys or real API calls yet.
+`project-brief.md` holds the product decisions. `project-build.md` is the staged build plan. Work goes **one stage at a time**: don't start the next stage until the current one is done, and check the stage's tasks and "Done when" before building. The project is in **Phase 2 (real APIs)**. API keys are in `.env.local` locally and in Vercel's environment variables; the UI still runs on the mocks until Stage 18.
 
 ## Commands
 
@@ -14,7 +14,7 @@ Battleground: type two fighters and get an AI verdict on who wins, plus trading 
 - `npm run build`: production build to `dist/`
 - `npm run preview`: serve the production build
 
-There is no linter or test runner set up yet.
+There is no linter or test runner. `npm run check:schema` checks the verdict schema offline; `npm run test:judge` runs the Judge test matchups (real API calls, costs a few cents).
 
 ## Architecture
 
@@ -23,7 +23,8 @@ There is no linter or test runner set up yet.
   - `src/lib/`: `storage.js` (all localStorage access: `getCharacters`, `findCharacter`, `saveCharacter`, `deleteCharacter`) and `image.js` (`compressImage`). Nothing else touches localStorage directly; the storage layer gets swapped for a database in Phase 3.
 - **`api/`**: Vercel serverless functions (Phase 2). Files and folders starting with `_` are not exposed as routes.
   - `api/_prompts/judge.js`: the Judge System Prompt plus `buildJudgeUserMessage`, which labels the names "Fighter A"/"Fighter B" (as the prompt expects), wraps them in `<fighter_a>`/`<fighter_b>` tags and strips `<`/`>`. This file is **server-only**: never import it from `src/`, or the prompt ships to the browser.
-  - The verdict's output format is enforced by a **zod schema** (`api/_schemas/verdict.js`, planned): `winner` is `z.enum([fighterA, fighterB])` built per fight from the *cleaned* names, and `reasoning` is a non-empty string. The prompt deliberately contains no JSON formatting instructions. Keep it that way.
+  - `api/verdict.js` (`POST /api/verdict`) is a thin route over `api/_lib/judge-fight.js`, which validates and cleans the names, calls Claude (`claude-opus-5-5`, low effort, structured outputs) and rejects schema mismatches, refusals, prompt leaks and over-long reasoning. `npm run test:judge` runs the test matchups in `api/_tests/` against it (real API calls, reads `.env.local`).
+  - The verdict's output format is enforced by a **zod schema** (`api/_schemas/verdict.js`): `winner` is `z.enum([fighterA, fighterB])` built per fight from the *cleaned* names, and `reasoning` is a non-empty string. The prompt deliberately contains no JSON formatting instructions. Keep it that way.
 - **`src/index.css`**: global theme. Colours, fonts, spacing and the trading card size/ratio (`--card-ratio: 5 / 7`, ~300×420) are CSS variables on `:root`. Use these tokens rather than hard-coded values.
 
 ## Rules from the brief that are easy to break
